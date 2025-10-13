@@ -88,16 +88,11 @@ impl ParsedDateString {
 
 /// Get the line property name, the `RRULE:`, `EXRULE:` etc part.
 pub(crate) fn get_property_name(val: &str) -> Result<Option<PropertyName>, ParseError> {
-    static PARSE_PROPERTY_NAME_RE: OnceLock<Regex> = OnceLock::new();
-
-    PARSE_PROPERTY_NAME_RE
-        .get_or_init(|| {
-            Regex::new(r"(?m)^([A-Z]+?)[:;]").expect("PARSE_PROPERTY_NAME_RE regex must compile")
-        })
-        .captures(val)
-        .and_then(|captures| captures.get(1))
-        .map(|name| PropertyName::from_str(name.as_str()))
-        .transpose()
+    val.chars()
+       .position(|c| c == ':' || c == ';')
+       .map(|pos| &val[0..pos])
+       .filter(|candidate| candidate.chars().all(|c| c.is_ascii_alphabetic()))
+       .map_or(Ok(None), |candidate| PropertyName::from_str(candidate).map(Some))
 }
 
 #[cfg(test)]
@@ -207,6 +202,12 @@ mod tests {
             ),
             (
                 "DTSTART;TZID=America/Everywhere:20120251T023000Z\nFREQ=DAILY;INTERVAL=1;",
+                PropertyName::DtStart,
+            ),
+            // Property names, parameter names, and enumerated parameter values are case-insensitive
+            // https://icalendar.org/iCalendar-RFC-5545/3-5-property.html
+            (
+                "dtstart;TZID=America/Everywhere:20120251T023000Z\nFREQ=DAILY;INTERVAL=1;",
                 PropertyName::DtStart,
             ),
         ];
