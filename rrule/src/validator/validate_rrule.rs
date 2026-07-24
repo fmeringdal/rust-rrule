@@ -215,8 +215,14 @@ fn validate_by_weekday(
     _dt_start: &chrono::DateTime<Tz>,
 ) -> Result<(), ValidationError> {
     let range = match rrule.freq {
-        Frequency::Yearly | Frequency::Daily => (-366 / 7)..=(366 / 7 + 1), // TODO is the daily range correct?
-        Frequency::Monthly => (-31 / 7)..=(31 / 7 + 1),
+        // The nth ordinal is symmetric in sign (RFC 5545 §3.3.10): a year has at
+        // most 53 of a weekday and a month at most 5, so the allowed range is
+        // ±53 for YEARLY and ±5 for MONTHLY. Rust integer division truncates
+        // toward zero, so the naive `-N / 7` loses one on the negative side
+        // (e.g. `-366 / 7 = -52`, not `-53`). Mirror the positive bound
+        // (already correct via `+1`) by applying the same `+1` before negation.
+        Frequency::Yearly | Frequency::Daily => -(366 / 7 + 1)..=(366 / 7 + 1), // TODO is the daily range correct?
+        Frequency::Monthly => -(31 / 7 + 1)..=(31 / 7 + 1),
         Frequency::Weekly => (-53 / 7)..=(53 / 7 + 1),
         Frequency::Hourly => (-24 / 7)..=(24 / 7 + 1),
         Frequency::Minutely | Frequency::Secondly => (-60 / 7)..=(60 / 7 + 1),
