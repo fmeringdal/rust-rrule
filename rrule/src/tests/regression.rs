@@ -69,3 +69,16 @@ fn issue_111() {
     let rrule_str = format!("{}", rrule.unwrap());
     assert!(rrule_str.contains("WKST=SU"));
 }
+
+// The first weekday must keep its ordinal: `1TH` is the first Thursday, `TH` every Thursday.
+#[test]
+fn issue_148() {
+    let rrule = "RRULE:FREQ=MONTHLY;BYDAY=1TH;COUNT=3"
+        .parse::<RRule<Unvalidated>>()
+        .unwrap();
+    let rrule_str = rrule.to_string();
+    assert!(rrule_str.contains("BYDAY=1TH"), "got {rrule_str}");
+
+    let reparsed = rrule_str.parse::<RRule<Unvalidated>>().unwrap();
+    assert_eq!(reparsed.get_by_weekday(), rrule.get_by_weekday());
+}
