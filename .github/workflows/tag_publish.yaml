@@ -1,17 +1,22 @@
+name: Publish to crates.io
+
 on:
   release:
-    types: [created]
+    types: [published]
 
 jobs:
   publish:
-    name: publish ${{ matrix.target }}
+    name: Publish rrule
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
-    - uses: actions/checkout@v2
-    - uses: actions-rs/toolchain@v1
-      with:
-        toolchain: stable
-        override: true
-    - uses: katyo/publish-crates@v1
-      with:
-        registry-token: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - name: Publish to crates.io
+        run: cargo publish -p rrule
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
