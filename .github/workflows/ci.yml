@@ -3,8 +3,11 @@ name: CI
 on:
   push:
     branches:
-    - 'main'
+      - 'main'
   pull_request:
+
+permissions:
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -13,10 +16,13 @@ jobs:
   lints:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
       - name: Format
         run: |
-          cd rrule 
+          cd rrule
           cargo fmt -- --check
       - name: Linting
         run: |
@@ -34,22 +40,21 @@ jobs:
     runs-on: ${{ matrix.target.os }}
     name: ${{ matrix.target.name }} / ${{ matrix.version }}
     strategy:
+      fail-fast: false
       matrix:
         target:
-        - { name: Linux, os: ubuntu-latest, triple: x86_64-unknown-linux-gnu }
-        - { name: macOS, os: macos-latest, triple: x86_64-apple-darwin }
-        - { name: Windows, os: windows-2022, triple: x86_64-pc-windows-msvc }
+          - { name: Linux, os: ubuntu-latest }
+          - { name: macOS, os: macos-latest }
+          - { name: Windows, os: windows-latest }
         version:
-        - 1.81.0 # MSRV
-        - stable
+          - '1.88.0' # MSRV
+          - stable
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
       - name: Install ${{ matrix.version }}
-        uses: actions-rs/toolchain@v1
+        uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: ${{ matrix.version }}-${{ matrix.target.triple }}
-          profile: minimal
-          override: true
+          toolchain: ${{ matrix.version }}
       - name: Run tests
         run: |
           cd rrule
@@ -59,7 +64,8 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
       - name: Audit
         run: |
           cd rrule
