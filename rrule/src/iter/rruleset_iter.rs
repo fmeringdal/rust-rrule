@@ -19,6 +19,8 @@ pub struct RRuleSetIter {
     /// Sorted additional dates in descending order
     rdates: Vec<DateTime<Tz>>,
     was_limited: bool,
+    /// The last date returned, to skip a date that more than one source yields.
+    last_date: Option<DateTime<Tz>>,
 }
 
 impl RRuleSetIter {
@@ -110,6 +112,21 @@ impl Iterator for RRuleSetIter {
     type Item = DateTime<Tz>;
 
     fn next(&mut self) -> Option<Self::Item> {
+        // The dates come in order, so a date that an RRULE and an RDATE (or two
+        // of them) both yield comes out more than once in a row. RFC 5545
+        // says to keep only one of them.
+        loop {
+            let date = self.next_with_duplicates()?;
+            if self.last_date != Some(date) {
+                self.last_date = Some(date);
+                return Some(date);
+            }
+        }
+    }
+}
+
+impl RRuleSetIter {
+    fn next_with_duplicates(&mut self) -> Option<DateTime<Tz>> {
         let mut next_date: Option<(usize, DateTime<Tz>)> = None;
 
         // If there already was an error, return the error again.
@@ -222,6 +239,7 @@ impl IntoIterator for &RRuleSet {
                 .collect(),
             exdates: self.exdate.iter().map(DateTime::timestamp).collect(),
             was_limited: false,
+            last_date: None,
         }
     }
 }

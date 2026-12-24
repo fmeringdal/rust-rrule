@@ -658,3 +658,51 @@ fn yearly_with_interval_2() {
         &[ymd_hms(1960, 1, 1, 9, 0, 0), ymd_hms(1962, 1, 1, 9, 0, 0)],
     );
 }
+
+// RFC 5545 3.8.5.3: a date that the RRULEs and RDATEs yield more than once
+// is only counted once (#150).
+#[test]
+fn rrule_and_equal_rdate_yield_date_once() {
+    let set = "DTSTART;TZID=America/New_York:20240101T090000\n\
+        RRULE:FREQ=DAILY;COUNT=2\n\
+        RDATE;TZID=America/New_York:20240102T090000"
+        .parse::<RRuleSet>()
+        .unwrap();
+    check_occurrences(
+        &set.all(10).dates,
+        &["2024-01-01T09:00:00-05:00", "2024-01-02T09:00:00-05:00"],
+    );
+}
+
+#[test]
+fn overlapping_rrules_yield_date_once() {
+    let dt_start = ymd_hms(2024, 1, 1, 9, 0, 0);
+    let daily = RRule::new(Frequency::Daily).count(3);
+    let every_other_day = RRule::new(Frequency::Daily).interval(2).count(2);
+    let set = RRuleSet::new(dt_start)
+        .rrule(daily.validate(dt_start).unwrap())
+        .rrule(every_other_day.validate(dt_start).unwrap());
+
+    test_recurring_rrule_set(
+        set,
+        &[
+            ymd_hms(2024, 1, 1, 9, 0, 0),
+            ymd_hms(2024, 1, 2, 9, 0, 0),
+            ymd_hms(2024, 1, 3, 9, 0, 0),
+        ],
+    );
+}
+
+#[test]
+fn repeated_rdate_yields_date_once() {
+    let set = RRuleSet::new(ymd_hms(2024, 1, 1, 9, 0, 0)).set_rdates(vec![
+        ymd_hms(2024, 1, 5, 9, 0, 0),
+        ymd_hms(2024, 1, 5, 9, 0, 0),
+        ymd_hms(2024, 1, 6, 9, 0, 0),
+    ]);
+
+    test_recurring_rrule_set(
+        set,
+        &[ymd_hms(2024, 1, 5, 9, 0, 0), ymd_hms(2024, 1, 6, 9, 0, 0)],
+    );
+}
