@@ -203,6 +203,21 @@ impl DateTimeIter {
         }
     }
 
+    /// Adds `hours` to the hour and carries whole days into the date,
+    /// without looking at `BYHOUR`.
+    fn carry_hours(&mut self, hours: u32) -> Result<(), RRuleError> {
+        self.hour = checked_add_u32(self.hour, hours, Some("please decrease `INTERVAL`"))?;
+        let new_days = u16::try_from(self.hour / 24).map_err(|_| {
+            RRuleError::new_iter_err("unexpected high hour, please decrease the interval")
+        })?;
+        self.hour %= 24;
+        if new_days > 0 {
+            self.increment_daily(new_days)
+        } else {
+            Ok(())
+        }
+    }
+
     fn increment_minutely(
         &mut self,
         interval: u16,
@@ -229,7 +244,10 @@ impl DateTimeIter {
             })?;
             if hours_div > 0 {
                 self.minute %= 60;
-                self.increment_hourly(hours_div, by_hour, increment_day)?;
+                // Carry the overflow into the hour as is. `BYHOUR` is checked
+                // below, and skipping hours here would also jump past matching
+                // days (see #152).
+                self.carry_hours(u32::from(hours_div))?;
             }
 
             let hours = u8::try_from(self.hour % 24).expect("range 0-23 is covered by u8");
@@ -279,7 +297,12 @@ impl DateTimeIter {
             })?;
             if minutes_div > 0 {
                 self.second %= 60;
-                self.increment_minutely(minutes_div, by_hour, by_minute, increment_day)?;
+                // Carry the overflow into the minute as is. `BYMINUTE` and
+                // `BYHOUR` are checked below.
+                self.minute += u32::from(minutes_div);
+                let hours_div = self.minute / 60;
+                self.minute %= 60;
+                self.carry_hours(hours_div)?;
             }
 
             let hours = u8::try_from(self.hour % 24).expect("range 0-23 is covered by u8");
